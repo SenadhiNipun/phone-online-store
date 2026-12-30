@@ -47,7 +47,13 @@ const budgetInfo = (p, i) => `<p class="small" style="font-size:15px">Our pick</
 function home() {
  const tile = (img, cls, h, t, link, cta) => `<a class="tile ${cls} t-${img}" href="${link}">${scene(img)}<div><h2>${h}</h2><p>${t}</p><u>${cta}</u></div></a>`;
  const picks = BUDGETS.map((_, i) => forBudget(i)), start = picks[2] ? 2 : picks.findIndex(Boolean), cover = c => products.find(p => p.category === c);
- return `<section class="hero">${scene("hero")}<div class="wrap"><h1>Your next phone is here.</h1><p>The latest phones, tablets, watches and accessories, delivered to your door.</p><div class="acts"><a class="btn" href="#/shop?cat=phones">Shop phones</a><a class="btn alt" href="#/tradein">Trade in your old phone</a></div></div></section>
+ const slides = [["hero","Your next phone is here.","The latest phones, tablets, watches and accessories, delivered to your door.","#/shop?cat=phones","Shop phones"],
+  ["used","Second-hand, like it should be.","Checked, graded and priced below a new one.","#/shop?cat=used","Shop second-hand"],
+  ["fold","Big screen. Small pocket.","Foldable phones from Apple, Samsung and Honor.","#/shop?cat=foldables","Shop foldables"],
+  ["watch","Your day, on your wrist.","Health, calls and messages at a glance.","#/shop?cat=watches","Shop watches"]];
+ const arrow = (d, t, path) => `<button type="button" class="ar" data-slide="${d}" aria-label="${t}"><svg viewBox="0 0 18 18"><path d="${path}"/></svg></button>`;
+ return `<section class="hero" aria-label="Highlights"><div class="slides" tabindex="0" aria-label="Swipe to see more">${slides.map(([img,h,t,link,cta], i) => `<div class="slide s-${img}">${scene(img)}<div class="wrap"><h${i ? 2 : 1}>${h}</h${i ? 2 : 1}><p>${t}</p><div class="acts"><a class="btn" href="${link}">${cta}</a></div></div></div>`).join("")}</div>
+ <div class="dots">${arrow("prev","Previous","M11 3 5 9l6 6")}${slides.map((x, i) => `<button type="button" data-slide="${i}" aria-label="Slide ${i + 1} of ${slides.length}" aria-current="${!i}"><i></i></button>`).join("")}${arrow("next","Next","m7 3 6 6-6 6")}</div></section>
  ${loadError ? `<div class="wrap sec">${failed()}</div>` : `<section class="wrap sec"><div class="sechead"><h2>Find what you need.</h2><a href="#/shop">See all ${products.length} products</a></div><div class="cats">${Object.entries(CATS).filter(([c]) => cover(c)).map(([c,v]) => `<a href="#/shop?cat=${c}"><span>${pic(cover(c))}</span>${esc(v)}</a>`).join("")}</div></section>
  <section class="sec"><div class="wrap sechead"><h2>Popular right now.</h2><div class="arrows"><button type="button" data-rail="-1" aria-label="Previous products"><svg viewBox="0 0 18 18"><path d="M11 3 5 9l6 6"/></svg></button><button type="button" data-rail="1" aria-label="Next products"><svg viewBox="0 0 18 18"><path d="m7 3 6 6-6 6"/></svg></button></div></div><div class="rail" tabindex="0" aria-label="Popular products">${products.filter(p => p.featured).slice(0,14).map(card).join("")}</div></section>
  <section class="sec"><div class="tiles">${tile("fold","light","Foldables","A big screen that fits in your pocket.","#/shop?cat=foldables","Shop foldables")}${tile("watch","","Watches","Health, calls and messages on your wrist.","#/shop?cat=watches","Shop watches")}${tile("tablet","light","Tablets","Room to draw, study and watch.","#/shop?cat=tablets","Shop tablets")}${tile("audio","light","Audio","Earbuds, headphones and speakers.","#/shop?cat=audio","Shop audio")}</div></section>
@@ -161,15 +167,21 @@ document.addEventListener("click", e => {
  if (e.target.closest(".skip")) { e.preventDefault(); main.focus(); }
  if (add) { const p = find(add.dataset.add), n = cart[p.id] || 0; if (n >= p.stock) return toast("No more in stock"); cart[p.id] = n + 1; save(); toast("Added to cart"); }
  if (qty) { const id = qty.dataset.qty, d = +qty.dataset.d, n = d ? cart[id] + d : 0; if (n < 1) delete cart[id]; else cart[id] = Math.min(n, find(id).stock); save(); route(); ([...document.querySelectorAll("[data-qty]")].find(x => x.dataset.qty === id && x.dataset.d === String(d) && !x.disabled) || main).focus(); }
- const kit = e.target.closest("[data-budget]"), shot = e.target.closest("[data-shot]"), rail = e.target.closest("[data-rail]"), menu = e.target.closest("#menu");
+ const slide = e.target.closest("[data-slide]"), kit = e.target.closest("[data-budget]"), shot = e.target.closest("[data-shot]"), rail = e.target.closest("[data-rail]"), menu = e.target.closest("#menu");
  if (kit) { const i = +kit.dataset.budget, p = forBudget(i), k = $("#kitinfo"); document.querySelectorAll("[data-budget]").forEach(b => b.setAttribute("aria-pressed", b === kit)); $("#kitpic").innerHTML = pic(p); k.innerHTML = budgetInfo(p, i); k.style.animation = "none"; k.offsetWidth; k.style.animation = ""; }
+ if (slide) { const el = $(".slides"), n = el.children.length, now = Math.round(el.scrollLeft / el.clientWidth), d = slide.dataset.slide, to = d === "next" ? (now + 1) % n : d === "prev" ? (now + n - 1) % n : +d; el.scrollTo({left: to * el.clientWidth, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"}); }
  if (shot) { document.querySelectorAll("[data-shot]").forEach(b => b.setAttribute("aria-pressed", b === shot)); $("#shot img").src = shot.dataset.shot; }
  if (rail) $(".rail").scrollBy({left: rail.dataset.rail * 318 * Math.max(1, Math.floor(innerWidth / 420)), behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
  if (menu) $("#menu").setAttribute("aria-expanded", $("#nav").classList.toggle("on"));
  if (e.target.id === "wasend" && lastOrder.type === "order") { cart = {}; save(); }
 });
 // If a photo is missing, show the drawing (products) or a plain colour (scenes) instead.
-document.addEventListener("error", e => { if (e.target.matches?.("img[data-scene]")) { const im = e.target, t = im.closest(".tile"); if (t) t.classList.add("light", "plain"); im.outerHTML = art({fold:"foldables",watch:"watches",tablet:"tablets",audio:"audio"}[im.src.match(/scene-(\w+)/)[1]] || "phones"); return; } if (e.target.matches?.("img[data-cat]")) e.target.outerHTML = art(e.target.dataset.cat); }, true);
+document.addEventListener("error", e => { if (e.target.matches?.("img[data-scene]")) { const im = e.target, t = im.closest(".tile"); if (t) t.classList.add("light", "plain"); im.outerHTML = art({used:"used",fold:"foldables",watch:"watches",tablet:"tablets",audio:"audio"}[im.src.match(/scene-(\w+)/)[1]] || "phones"); return; } if (e.target.matches?.("img[data-cat]")) e.target.outerHTML = art(e.target.dataset.cat); }, true);
+document.addEventListener("scroll", e => {
+ if (!e.target.classList?.contains("slides")) return;
+ const now = Math.round(e.target.scrollLeft / e.target.clientWidth);
+ document.querySelectorAll(".dots [aria-current]").forEach((b, i) => b.setAttribute("aria-current", i === now));
+}, true);
 document.addEventListener("submit", e => { e.preventDefault(); if (e.target.id !== "filters") send(e.target); });
 document.addEventListener("input", e => {
  const f = e.target.closest("#filters"); if (!f) return;
