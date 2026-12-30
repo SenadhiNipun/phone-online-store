@@ -22,7 +22,9 @@ Until a WhatsApp number or Google Sheet is added, checkout runs as a demo and se
 Orders appear in the Orders tab. Stock does not go down by itself: lower it when you confirm an order.
 If you change `Code.gs` later, deploy a new version.
 
-Categories: phones, foldables, tablets, watches, audio, power, cases.
+Categories: phones, used, foldables, tablets, watches, audio, power, cases.
+
+Second-hand phones: use the category `used`, and fill in `condition` (Like new, Very good or Good), `battery` (battery health in %) and `newPrice` (price of a new one, optional). Add each phone as its own product with stock 1 and its own photos.
 
 Photos: put files in `site/images/` and write `images/name.jpg` in the image column, or use an `https://` link. For more than one photo, put ` | ` between them.
 Use only photos you are allowed to use.

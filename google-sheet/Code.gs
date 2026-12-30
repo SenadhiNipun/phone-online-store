@@ -1,5 +1,5 @@
 // Paste into Google Sheets > Extensions > Apps Script. Run "setup" once, then deploy as a web app.
-const PRODUCT_COLS = ["id","name","category","brand","price","stock","warranty","featured","image","description","specs"];
+const PRODUCT_COLS = ["id","name","category","brand","price","stock","warranty","featured","image","description","specs","condition","battery","newPrice"];
 const ORDER_COLS = ["date","number","type","status","name","phone","address","payment","items","total","note"];
 
 function setup() {
@@ -33,7 +33,7 @@ function doPost(e) {
       for (const i of o.items) {
         const p = all.find(x => String(x.id).trim() === String(i.id)), q = Number(i.qty);
         if (!p || !Number.isInteger(q) || q < 1 || q > Number(p.stock)) return json_({error: (p ? p.name : "A product") + " is no longer available in that quantity. Refresh the page and check your cart."});
-        total += Number(p.price) * q; text.push(p.name + " (" + p.id + ") x " + q);
+        total += Number(p.price) * q; text.push(p.name + (p.condition ? ", second-hand, " + p.condition : "") + " (" + p.id + ") x " + q);
       }
       items = text.join("\n");
     }
