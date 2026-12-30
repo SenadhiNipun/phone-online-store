@@ -53,7 +53,7 @@ function home() {
   ["watch","Your day, on your wrist.","Health, calls and messages at a glance.","#/shop?cat=watches","Shop watches"]];
  const arrow = (d, t, path) => `<button type="button" class="ar" data-slide="${d}" aria-label="${t}"><svg viewBox="0 0 18 18"><path d="${path}"/></svg></button>`;
  return `<section class="hero" aria-label="Highlights"><div class="slides" tabindex="0" aria-label="Swipe to see more">${slides.map(([img,h,t,link,cta], i) => `<div class="slide s-${img}">${scene(img)}<div class="wrap"><h${i ? 2 : 1}>${h}</h${i ? 2 : 1}><p>${t}</p><div class="acts"><a class="btn" href="${link}">${cta}</a></div></div></div>`).join("")}</div>
- <div class="dots">${arrow("prev","Previous","M11 3 5 9l6 6")}${slides.map((x, i) => `<button type="button" data-slide="${i}" aria-label="Slide ${i + 1} of ${slides.length}" aria-current="${!i}"><i></i></button>`).join("")}${arrow("next","Next","m7 3 6 6-6 6")}</div></section>
+ <div class="dots">${arrow("prev","Previous","M11 3 5 9l6 6")}${slides.map((x, i) => `<button type="button" data-slide="${i}" aria-label="Slide ${i + 1} of ${slides.length}" aria-current="${!i}"><i></i></button>`).join("")}${arrow("next","Next","m7 3 6 6-6 6")}<button type="button" id="play" aria-label="${autoplay ? "Stop slides changing" : "Let slides change"}">${playIcon()}</button></div></section>
  ${loadError ? `<div class="wrap sec">${failed()}</div>` : `<section class="wrap sec"><div class="sechead"><h2>Find what you need.</h2><a href="#/shop">See all ${products.length} products</a></div><div class="cats">${Object.entries(CATS).filter(([c]) => cover(c)).map(([c,v]) => `<a href="#/shop?cat=${c}"><span>${pic(cover(c))}</span>${esc(v)}</a>`).join("")}</div></section>
  <section class="sec"><div class="wrap sechead"><h2>Popular right now.</h2><div class="arrows"><button type="button" data-rail="-1" aria-label="Previous products"><svg viewBox="0 0 18 18"><path d="M11 3 5 9l6 6"/></svg></button><button type="button" data-rail="1" aria-label="Next products"><svg viewBox="0 0 18 18"><path d="m7 3 6 6-6 6"/></svg></button></div></div><div class="rail" tabindex="0" aria-label="Popular products">${products.filter(p => p.featured).slice(0,14).map(card).join("")}</div></section>
  <section class="sec"><div class="tiles">${tile("fold","light","Foldables","A big screen that fits in your pocket.","#/shop?cat=foldables","Shop foldables")}${tile("watch","","Watches","Health, calls and messages on your wrist.","#/shop?cat=watches","Shop watches")}${tile("tablet","light","Tablets","Room to draw, study and watch.","#/shop?cat=tablets","Shop tablets")}${tile("audio","light","Audio","Earbuds, headphones and speakers.","#/shop?cat=audio","Shop audio")}</div></section>
@@ -154,6 +154,7 @@ async function send(form) {
 }
 
 function route() {
+ nextSlide = Date.now() + SLIDE_MS;
  $("#nav").classList.remove("on"); $("#menu").setAttribute("aria-expanded", "false");
  const [path, qs] = (location.hash.slice(1) || "/").split("?"), q = new URLSearchParams(qs), [, a, b] = path.split("/");
  let id = b || ""; try { id = decodeURIComponent(id); } catch {}
@@ -162,6 +163,19 @@ function route() {
  document.title = a && main.querySelector("h1") ? main.querySelector("h1").textContent + " | " + S.name : S.name;
 }
 addEventListener("hashchange", () => { if (!location.hash.startsWith("#/") && location.hash) return; route(); scrollTo(0,0); main.focus({preventScroll: true}); });
+// Home page slides: change by themselves, and wait while someone is using them.
+const SLIDE_MS = 5000, calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+let autoplay = !calm, nextSlide = Date.now() + SLIDE_MS, touching = false;
+const goSlide = d => { const el = $(".slides"), n = el.children.length, now = Math.round(el.scrollLeft / el.clientWidth), to = d === "next" ? (now + 1) % n : d === "prev" ? (now + n - 1) % n : +d; el.scrollTo({left: to * el.clientWidth, behavior: calm ? "auto" : "smooth"}); };
+const playIcon = () => `<svg viewBox="0 0 18 18"><path d="${autoplay ? "M6 4v10M12 4v10" : "M6 3.500v11l8-5.500z"}"/></svg>`;
+const playButton = () => { const b = $("#play"); b.innerHTML = playIcon(); b.setAttribute("aria-label", autoplay ? "Stop slides changing" : "Let slides change"); };
+setInterval(() => {
+ const h = $(".hero"); if (!h || !autoplay) return;
+ if (document.hidden || touching || h.getBoundingClientRect().bottom < 150 || h.matches(":has(:focus-visible)") || (matchMedia("(hover:hover)").matches && h.matches(":hover"))) { nextSlide = Math.max(nextSlide, Date.now() + 2500); return; }
+ if (Date.now() >= nextSlide) { goSlide("next"); nextSlide = Date.now() + SLIDE_MS; }
+}, 250);
+addEventListener("touchstart", e => { if (e.target.closest?.(".slides")) touching = true; }, {passive: true});
+["touchend", "touchcancel"].forEach(t => addEventListener(t, () => { if (touching) { touching = false; nextSlide = Date.now() + 8000; } }, {passive: true}));
 document.addEventListener("click", e => {
  const add = e.target.closest("[data-add]"), qty = e.target.closest("[data-qty]");
  if (e.target.closest(".skip")) { e.preventDefault(); main.focus(); }
@@ -169,7 +183,8 @@ document.addEventListener("click", e => {
  if (qty) { const id = qty.dataset.qty, d = +qty.dataset.d, n = d ? cart[id] + d : 0; if (n < 1) delete cart[id]; else cart[id] = Math.min(n, find(id).stock); save(); route(); ([...document.querySelectorAll("[data-qty]")].find(x => x.dataset.qty === id && x.dataset.d === String(d) && !x.disabled) || main).focus(); }
  const slide = e.target.closest("[data-slide]"), kit = e.target.closest("[data-budget]"), shot = e.target.closest("[data-shot]"), rail = e.target.closest("[data-rail]"), menu = e.target.closest("#menu");
  if (kit) { const i = +kit.dataset.budget, p = forBudget(i), k = $("#kitinfo"); document.querySelectorAll("[data-budget]").forEach(b => b.setAttribute("aria-pressed", b === kit)); $("#kitpic").innerHTML = pic(p); k.innerHTML = budgetInfo(p, i); k.style.animation = "none"; k.offsetWidth; k.style.animation = ""; }
- if (slide) { const el = $(".slides"), n = el.children.length, now = Math.round(el.scrollLeft / el.clientWidth), d = slide.dataset.slide, to = d === "next" ? (now + 1) % n : d === "prev" ? (now + n - 1) % n : +d; el.scrollTo({left: to * el.clientWidth, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"}); }
+ if (slide) { goSlide(slide.dataset.slide); nextSlide = Date.now() + 8000; }
+ if (e.target.closest("#play")) { autoplay = !autoplay; nextSlide = Date.now() + SLIDE_MS; playButton(); }
  if (shot) { document.querySelectorAll("[data-shot]").forEach(b => b.setAttribute("aria-pressed", b === shot)); $("#shot img").src = shot.dataset.shot; }
  if (rail) $(".rail").scrollBy({left: rail.dataset.rail * 318 * Math.max(1, Math.floor(innerWidth / 420)), behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
  if (menu) $("#menu").setAttribute("aria-expanded", $("#nav").classList.toggle("on"));
